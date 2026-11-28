@@ -147,10 +147,10 @@ def edit(n):
         msg = None
         if n.matches(r"back in|entered"):
             msg = stamp + ": Shénah is in"
-            n.sound, n.subtitle = "shenah-in", msg
+            n.sound, n.subtitle = "entering", msg
         elif n.matches(r"\b(out|left|exited)\b"):
             msg = stamp + ": Shénah is out"
-            n.sound, n.subtitle = "shenah-out", msg
+            n.sound, n.subtitle = "entering", msg
         if msg:
             write(msg)
         return
