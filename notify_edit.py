@@ -15,12 +15,14 @@ You normally only change edit() below.
 """
 import os
 import plistlib
+import queue
 import re
 import shutil
 import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import traceback
 from collections import Counter
@@ -87,6 +89,7 @@ class Notification:
         self.source, self.app_id, self.app, self.site, self.raw = source, app_id, app, site, raw
         self.title, self.subtitle, self.body = title, subtitle, body
         self.sound = DEFAULT_SOUND
+        self.speech = None
         self.send = None
 
     @property
@@ -97,7 +100,8 @@ class Notification:
         return re.search(pattern, " ".join((self.title, self.subtitle, self.body)), re.I) is not None
 
     def state(self):
-        return (self.title, self.subtitle, self.body, self.sound or DEFAULT_SOUND)
+        return (self.title, self.subtitle, self.body, self.sound or DEFAULT_SOUND,
+                self.speech or "")
 
 
 # ===========================================================================
@@ -109,6 +113,9 @@ class Notification:
 # Read and write:
 #   n.title, n.subtitle, n.body   the texts ("" when absent)
 #   n.sound                       sound of the edited notification (default "Frog")
+#   n.speech                      text to speak aloud with the macOS "say" command
+#                                 (default None). If set, it is spoken INSTEAD of the
+#                                 sound: the notification is posted silently.
 #   n.send                        None = automatic (post only if something changed)
 #                                 False = never post, True = always post
 # Read only:
@@ -139,6 +146,7 @@ class Notification:
 #   if n.matches(r"\bout\b"):                   ...  # whole word
 #   write("text")                               append a timestamped line to the log file
 #   timestamp()                                 the current time as text, e.g. "Wed 3:45 PM"
+#   n.speech = "Shenah is in"                   speak this instead of playing a sound
 # ===========================================================================
 def edit(n):
     # Tractive: not in the database, so it arrives from the screen. Match by text.
@@ -147,15 +155,16 @@ def edit(n):
         msg = None
         if n.matches(r"back in|entered"):
             msg = stamp + ": Shénah is in"
-            n.sound, n.subtitle = "entering", msg
+            n.speech, n.sound, n.subtitle = "Entering Yard", "shenah-in", msg
         elif n.matches(r"\b(out|left|exited)\b"):
             msg = stamp + ": Shénah is out"
-            n.sound, n.subtitle = "leaving", msg
+            n.speech, n.sound, n.subtitle = "Leaving Yard", "shenah-out", msg
         if msg:
             write(msg)
         return
 
     # Everything else: prepend "Body:  " to the body
+    n.speech = n.body
     n.body = "Body:  " + n.body
 
 
@@ -313,11 +322,40 @@ def screen_candidates(alerts):
     return found
 
 
+# ---- speech: one background worker, so texts are spoken one after another ----
+speech_queue = queue.Queue()
+_speech_thread = None
+
+
+def speech_worker():
+    while True:
+        text = speech_queue.get()
+        try:
+            dbg("  executing: say   (text passed on stdin):", repr(text))
+            r = subprocess.run(["say"], input=text, text=True, capture_output=True)
+            if r.returncode:
+                print("  say error:", r.stderr.strip())
+        except OSError as e:
+            print("  could not run say:", e)
+        finally:
+            speech_queue.task_done()
+
+
+def speak(text):
+    """Speak text with macOS 'say' without blocking the main loop."""
+    global _speech_thread
+    if _speech_thread is None:
+        _speech_thread = threading.Thread(target=speech_worker, daemon=True)
+        _speech_thread.start()
+    speech_queue.put(text)
+
+
 # ---- posting and dispatch ----
 def post(n):
     q = lambda s: s.replace("\\", "\\\\").replace('"', '\\"')
-    script = (f'display notification "{q(n.body)}" with title "{q(MARK + n.title)}" '
-              f'sound name "{q(n.sound or DEFAULT_SOUND)}"')
+    script = f'display notification "{q(n.body)}" with title "{q(MARK + n.title)}"'
+    if not n.speech:                   # spoken text replaces the sound
+        script += f' sound name "{q(n.sound or DEFAULT_SOUND)}"'
     if n.subtitle:
         script += f' subtitle "{q(n.subtitle)}"'
     dbg("  executing: osascript -e", repr(script))
@@ -344,13 +382,16 @@ def process(source, app_id, title, sub, body, raw):
         return False
     send = n.send if n.send is not None else n.state() != before
     dbg(f"EDITED    title={n.title!r} subtitle={n.subtitle!r} body={n.body!r} "
-        f"sound={n.sound!r} send={send}")
+        f"sound={n.sound!r} speech={n.speech!r} send={send}")
     if not send:
         dbg("          nothing changed -> not posting")
         return False
+    says = f"  (says {n.speech!r})" if n.speech else ""
     print(f"edited [{n.app}] {title!r} | {sub!r} | {body!r}  =>  "
-          f"{n.title!r} | {n.subtitle!r} | {n.body!r}")
+          f"{n.title!r} | {n.subtitle!r} | {n.body!r}{says}")
     post(n)
+    if n.speech:
+        speak(n.speech)
     return True
 
 
