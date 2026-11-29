@@ -160,10 +160,10 @@ def edit(n):
         msg = None
         if n.matches(r"back in|entered"):
             msg = stamp + ": Shénah is in"
-            n.speech, n.sound, n.subtitle = "Entering Yard", "shenah-in", msg
+            n.speech, n.sound, n.subtitle = "Entering Yard", "entering", msg
         elif n.matches(r"\b(out|left|exited)\b"):
             msg = stamp + ": Shénah is out"
-            n.speech, n.sound, n.subtitle = "Leaving Yard", "shenah-out", msg
+            n.speech, n.sound, n.subtitle = "Leaving Yard", "leaving", msg
         if msg:
             write(msg)
         return
