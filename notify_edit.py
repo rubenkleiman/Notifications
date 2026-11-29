@@ -150,7 +150,7 @@ def edit(n):
             n.sound, n.subtitle = "entering", msg
         elif n.matches(r"\b(out|left|exited)\b"):
             msg = stamp + ": Shénah is out"
-            n.sound, n.subtitle = "entering", msg
+            n.sound, n.subtitle = "leaving", msg
         if msg:
             write(msg)
         return

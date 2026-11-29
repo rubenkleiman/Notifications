@@ -1,8 +1,8 @@
 # Running it (normal):
-    `python3 intercept_min.py`
+    `python3 notify-edit.py`
 
 # Running tests:
-    1. `python3 intercept_min.py --test self`
+    1. `python3 notify-edit.py --test self`
 
     2. osascript -e 'display notification "test" with title "Test"' or
         osascript -e 'display notification "Test entered the virtual fence" with title "🏠 Back In Safe Zone"'
