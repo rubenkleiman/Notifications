@@ -90,6 +90,7 @@ class Notification:
         self.title, self.subtitle, self.body = title, subtitle, body
         self.sound = DEFAULT_SOUND
         self.speech = None
+        self.no_edit = False
         self.send = None
 
     @property
@@ -102,7 +103,6 @@ class Notification:
     def state(self):
         return (self.title, self.subtitle, self.body, self.sound or DEFAULT_SOUND,
                 self.speech or "")
-
 
 # ===========================================================================
 # EDIT HERE.  edit(n) is called once for every notification.
@@ -118,6 +118,9 @@ class Notification:
 #                                 sound: the notification is posted silently.
 #   n.send                        None = automatic (post only if something changed)
 #                                 False = never post, True = always post
+#   n.no_edit                     True = do not post an [Edited] notification. Speech
+#                                 (n.speech) is still spoken. Unlike n.send = False,
+#                                 which ignores the notification completely.
 # Read only:
 #   n.app      "reminders", "news", "firefox", "safari" (website notification),
 #              "applescript" (osascript / Script Editor), "system"; "unknown" for
@@ -147,8 +150,10 @@ class Notification:
 #   write("text")                               append a timestamped line to the log file
 #   timestamp()                                 the current time as text, e.g. "Wed 3:45 PM"
 #   n.speech = "Shenah is in"                   speak this instead of playing a sound
+#   n.no_edit = True                            no [Edited] banner (speech still spoken)
 # ===========================================================================
 def edit(n):
+    n.no_edit = True
     # Tractive: not in the database, so it arrives from the screen. Match by text.
     if n.matches(r"safe zone"):
         stamp = timestamp()
@@ -162,10 +167,10 @@ def edit(n):
         if msg:
             write(msg)
         return
-
-    # Everything else: prepend "Body:  " to the body
-    n.speech = n.body
-    n.body = "Body:  " + n.body
+ 
+    # Everything else
+    if n.matches(r"Apple News"):  # Ignore
+        n.send = False
 
 
 # ===========================================================================
@@ -382,10 +387,17 @@ def process(source, app_id, title, sub, body, raw):
         return False
     send = n.send if n.send is not None else n.state() != before
     dbg(f"EDITED    title={n.title!r} subtitle={n.subtitle!r} body={n.body!r} "
-        f"sound={n.sound!r} speech={n.speech!r} send={send}")
+        f"sound={n.sound!r} speech={n.speech!r} no_edit={n.no_edit!r} send={send}")
     if not send:
         dbg("          nothing changed -> not posting")
         return False
+    if n.no_edit:                      # no [Edited] notification; speech is still allowed
+        if not n.speech:
+            dbg("          no_edit set -> not posting")
+            return False
+        print(f"spoken [{n.app}] {title!r} | {sub!r} | {body!r}  (says {n.speech!r})")
+        speak(n.speech)
+        return True
     says = f"  (says {n.speech!r})" if n.speech else ""
     print(f"edited [{n.app}] {title!r} | {sub!r} | {body!r}  =>  "
           f"{n.title!r} | {n.subtitle!r} | {n.body!r}{says}")
