@@ -29,7 +29,7 @@ from collections import Counter
 from datetime import datetime
 
 DB_DIR = os.path.expanduser("~/Library/Group Containers/group.com.apple.usernoted/db2")
-POLL_SECONDS = 1.0
+POLL_SECONDS = 2.0
 MARK = "[Edited] "          # prefix on every edited title; prevents feedback loops
 DEFAULT_SOUND = "Frog"
 DEBUG = "--debug" in sys.argv
@@ -432,6 +432,7 @@ def main():
     db_seen = {}           # (title, body) -> time the database source saw it
     screen_handled = {}    # (title, body) -> time the screen source posted an edit
     use_db = use_screen = True
+    print(f"Polling every {POLL_SECONDS} secs.")
 
     try:
         for rec_id, _app, blob in read_rows():
