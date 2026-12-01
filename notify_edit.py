@@ -154,24 +154,43 @@ class Notification:
 # ===========================================================================
 def edit(n):
     n.no_edit = True
+    n.speech = format_for_tts(n)
     # Tractive: not in the database, so it arrives from the screen. Match by text.
-    if n.matches(r"safe zone"):
-        stamp = timestamp()
-        msg = None
-        if n.matches(r"back in|entered"):
-            msg = stamp + ": Shénah is in"
-            n.speech, n.sound, n.subtitle = "Entering Yard", "entering", msg
-        elif n.matches(r"\b(out|left|exited)\b"):
-            msg = stamp + ": Shénah is out"
-            n.speech, n.sound, n.subtitle = "Leaving Yard", "leaving", msg
-        if msg:
-            write(msg)
-        return
+    # if n.matches(r"safe zone"):
+    #     stamp = timestamp()
+    #     msg = None
+    #     if n.matches(r"back in|entered"):
+    #         msg = stamp + ": Shénah is in"
+    #         n.speech, n.sound, n.subtitle = "Entering Yard", "entering", msg
+    #     elif n.matches(r"\b(out|left|exited)\b"):
+    #         msg = stamp + ": Shénah is out"
+    #         n.speech, n.sound, n.subtitle = "Leaving Yard", "leaving", msg
+    #     if msg:
+    #         write(msg)
+    #     return
  
     # Everything else
     if n.matches(r"Apple News"):  # Ignore
         n.send = False
 
+import re
+
+def format_for_tts(n) -> str:
+    obj = locals().get("n") or globals().get("n")
+    if obj is None:
+        return ""
+
+    raw_parts = [
+        getattr(obj, attr, "") or ""
+        for attr in ("title", "sub", "body")
+    ]
+    # Keep only non-empty parts and normalize whitespace (including \u202f)
+    parts = [
+        re.sub(r"\s+", " ", str(p).replace("\\u202f", " ")).strip()
+        for p in raw_parts
+        if str(p).strip()
+    ]
+    return ", ".join(parts)
 
 # ===========================================================================
 # Below: plumbing. Normally no need to change anything.
