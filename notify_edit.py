@@ -153,8 +153,12 @@ class Notification:
 #   n.no_edit = True                            no [Edited] banner (speech still spoken)
 # ===========================================================================
 def edit(n):
+    if ignore(n):
+        n.send = False
+        return
     n.no_edit = True
     n.speech = format_for_tts(n)
+
     # Tractive: not in the database, so it arrives from the screen. Match by text.
     # if n.matches(r"safe zone"):
     #     stamp = timestamp()
@@ -169,11 +173,13 @@ def edit(n):
     #         write(msg)
     #     return
  
-    # Everything else
-    if n.matches(r"Apple News"):  # Ignore
-        n.send = False
 
 import re
+
+def ignore(n):
+    if n.matches(r"Apple News|Hey Ruben"):
+        return True
+    return False
 
 def format_for_tts(n) -> str:
     obj = locals().get("n") or globals().get("n")
@@ -190,7 +196,10 @@ def format_for_tts(n) -> str:
         for p in raw_parts
         if str(p).strip()
     ]
-    return ", ".join(parts)
+    speech = ", ".join(parts)
+    N = 130 # max number of words
+    speech = speech[:N].rsplit(" ", 1)[0] if len(speech) > N and " " in speech[:N] and speech[N] != " " else speech[:N].rstrip()
+    return speech
 
 # ===========================================================================
 # Below: plumbing. Normally no need to change anything.
