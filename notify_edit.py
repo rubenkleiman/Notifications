@@ -25,6 +25,8 @@ import tempfile
 import threading
 import time
 import traceback
+import re
+import unicodedata
 from collections import Counter
 from datetime import datetime
 
@@ -172,9 +174,6 @@ def edit(n):
     #     if msg:
     #         write(msg)
     #     return
- 
-
-import re
 
 def ignore(n):
     if n.matches(r"Apple News|Hey Ruben"):
@@ -199,7 +198,18 @@ def format_for_tts(n) -> str:
     speech = ", ".join(parts)
     N = 130 # max number of words
     speech = speech[:N].rsplit(" ", 1)[0] if len(speech) > N and " " in speech[:N] and speech[N] != " " else speech[:N].rstrip()
-    return speech
+    return keep_latin_and_punctuation(speech)
+
+def keep_latin_and_punctuation(text: str) -> str:
+    result = []
+    for char in text:
+        # Keep standard ASCII characters (spaces, numbers, punctuation, basic A-Z)
+        if ord(char) < 128:
+            result.append(char)
+        # Keep extended Latin letters (e.g., é, ñ, ü)
+        elif "LATIN" in unicodedata.name(char, ""):
+            result.append(char)
+    return " ".join(result)
 
 # ===========================================================================
 # Below: plumbing. Normally no need to change anything.
