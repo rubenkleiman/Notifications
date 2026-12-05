@@ -209,7 +209,7 @@ def keep_latin_and_punctuation(text: str) -> str:
         # Keep extended Latin letters (e.g., é, ñ, ü)
         elif "LATIN" in unicodedata.name(char, ""):
             result.append(char)
-    return " ".join(result)
+    return "".join(result).strip()
 
 # ===========================================================================
 # Below: plumbing. Normally no need to change anything.
